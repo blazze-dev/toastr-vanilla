@@ -1,6 +1,6 @@
 # toastr-vanilla
 
-[toastr](https://github.com/CodeSeven/toastr) without jQuery. Same methods, options and CSS classes. No dependencies.
+**toastr-vanilla is a replacement for [toastr.js](https://github.com/CodeSeven/toastr) that does not need jQuery.** It shows the same toast notifications with the same methods, options and CSS classes, in 4 kB of plain JavaScript (gzipped) with no dependencies.
 
 **[Try the demo](https://hardikjindal.github.io/toastr-vanilla/demo/)**
 
@@ -47,6 +47,20 @@ Swap the script and stylesheet, then check these differences:
 | Hovering while a toast times out | The toast comes back. In toastr it vanished |
 | Scripts inside HTML messages | `<script>` tags do not run |
 | Accessibility | Toasts have a `status` or `alert` role, the close button is labelled "Close", and animation is skipped when the user prefers reduced motion |
+
+## Questions
+
+**How do I use toastr without jQuery?**
+Replace `toastr.js` and `toastr.css` with the files from this project and remove jQuery if nothing else needs it. Calls such as `toastr.success('Saved')` stay the same. Check the table above for the differences.
+
+**Is toastr still maintained?**
+No. The original repository was archived in December 2026.
+
+**Is toastr 2.1.4 safe to use?**
+It inserts messages as HTML by default. If a message contains text from users, that allows cross-site scripting (XSS) unless you set `toastr.options.escapeHtml = true`. toastr-vanilla escapes by default.
+
+**Does it work with React, Vue or Angular?**
+It is plain JavaScript, so you can call it from any framework in the browser. There are no framework wrappers.
 
 ## Browsers
 
