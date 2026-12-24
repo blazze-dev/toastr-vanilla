@@ -1,0 +1,35 @@
+name: Bug
+description: Something is broken or differs from toastr
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "For a security problem, use **Report a vulnerability** on the Security tab instead."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Smallest code that shows it
+      description: Include the options you set.
+      render: js
+    validations:
+      required: true
+  - type: dropdown
+    id: original
+    attributes:
+      label: Does toastr 2.x behave the way you expect?
+      options: ["Yes", "No", "I have not checked"]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Version and browser
+      placeholder: toastr-vanilla 0.1.0, Chrome 158 on Windows
+    validations:
+      required: true

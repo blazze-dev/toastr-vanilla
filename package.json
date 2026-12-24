@@ -1,0 +1,38 @@
+{
+  "name": "toastr-vanilla",
+  "version": "0.1.0",
+  "private": true,
+  "description": "toastr without jQuery: same methods, options and CSS classes",
+  "license": "MIT",
+  "main": "toastr.js",
+  "types": "toastr.d.ts",
+  "style": "toastr.css",
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "toastr.js",
+    "toastr.css",
+    "toastr.d.ts"
+  ],
+  "author": "Hardik Jindal",
+  "homepage": "https://hardikjindal.github.io/toastr-vanilla/demo/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hardikjindal/toastr-vanilla.git"
+  },
+  "bugs": "https://github.com/hardikjindal/toastr-vanilla/issues",
+  "keywords": [
+    "toastr",
+    "toast",
+    "notification",
+    "vanilla",
+    "no-jquery"
+  ],
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

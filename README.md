@@ -1,0 +1,61 @@
+# toastr-vanilla
+
+[toastr](https://github.com/CodeSeven/toastr) without jQuery. Same methods, options and CSS classes. No dependencies.
+
+**[Try the demo](https://hardikjindal.github.io/toastr-vanilla/demo/)**
+
+> New project, version 0.1.0. Not on npm yet. Not affiliated with the original toastr project.
+
+## Why
+
+toastr was archived in December 2026. Its last version, 3.0.0, escapes HTML by default, but npm still serves 2.1.4, which does not. This project keeps the same API, escapes HTML by default and drops jQuery.
+
+Starting a new app? A newer toast library may suit you better. This one is for apps that already use toastr.
+
+## Use
+
+Copy `toastr.js` and `toastr.css` into your project, or install from GitHub:
+
+```
+npm install github:hardikjindal/toastr-vanilla#v0.1.0
+```
+
+```html
+<link rel="stylesheet" href="toastr.css">
+<script src="toastr.js"></script>
+<script>
+  toastr.options.closeButton = true;
+  toastr.success('Saved', 'Profile');
+</script>
+```
+
+With a bundler, `import toastr from 'toastr-vanilla'` and `import 'toastr-vanilla/toastr.css'`. TypeScript types are included.
+
+## Moving from toastr 2.x
+
+Swap the script and stylesheet, then check these differences:
+
+| Area | What changed |
+|---|---|
+| **HTML in messages** | Escaped by default. If you pass HTML you wrote yourself, set `escapeHtml: false`. Never do that with text from users |
+| Return value | `toastr.info()` and `getContainer()` return a DOM element, not a jQuery object. `getContainer()` returns `null` when there is none. If you still have jQuery, wrap it: `$(toastr.info('Hi'))` |
+| Easing | `swing`, `linear` or any CSS easing. jQuery Easing plugin names fall back to `swing` |
+| Show and hide methods | `fadeIn`, `fadeOut`, `slideDown`, `slideUp`, `show`, `hide`. Any other name fades |
+| `remove(toast)` | Removes a visible toast. In toastr it had no effect |
+| `clear(toast)` when the toast has focus | Leaves all toasts alone. In toastr it cleared the others |
+| Keyboard focus | A toast closes after focus leaves it. In toastr it stayed open |
+| Hovering while a toast times out | The toast comes back. In toastr it vanished |
+| Scripts inside HTML messages | `<script>` tags do not run |
+| Accessibility | Toasts have a `status` or `alert` role, the close button is labelled "Close", and animation is skipped when the user prefers reduced motion |
+
+## Browsers
+
+Tested in current Chrome, Edge, Firefox and WebKit, the engine behind Safari. Internet Explorer is not supported. Not yet tested with a screen reader.
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+MIT. Based on toastr by John Papa, Hans Fjällemark and Tim Ferrell.

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>toastr-vanilla demo</title>
+<link rel="stylesheet" href="../toastr.css">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1rem/1.5 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 1.5rem 1rem 6rem; }
+  h1 { margin: 0; }
+  fieldset { border: 1px solid #8888; border-radius: .5rem; margin: 1.5rem 0; padding: 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem 1rem; }
+  .field { display: grid; gap: .25rem; align-content: start; }
+  .check { display: flex; gap: .5rem; align-items: center; min-height: 2rem; }
+  input:not([type=checkbox]), select { font: inherit; padding: .4rem; width: 100%; box-sizing: border-box; }
+  .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .buttons button { font: inherit; padding: .5rem 1rem; }
+  pre { border: 1px solid #8888; border-radius: .5rem; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>toastr-vanilla</h1>
+<p>toastr without jQuery. Same methods, options and CSS classes.</p>
+
+<form id="form">
+  <fieldset>
+    <legend>Toast</legend>
+    <div class="grid">
+      <label class="field">Title <input name="title" value="Profile"></label>
+      <label class="field">Message <input name="message" value="Your changes are saved"></label>
+      <label class="field">Type
+        <select name="type"><option>success<option>info<option>warning<option>error</select>
+      </label>
+      <label class="field">Position
+        <select name="positionClass">
+          <option>toast-top-right<option>toast-top-left<option>toast-top-center<option>toast-top-full-width
+          <option>toast-bottom-right<option>toast-bottom-left<option>toast-bottom-center<option>toast-bottom-full-width
+        </select>
+      </label>
+      <label class="field">Time on screen (ms, 0 to stay) <input name="timeOut" type="number" min="0" step="500" value="5000"></label>
+      <label class="field">Time after hovering (ms, 0 to stay) <input name="extendedTimeOut" type="number" min="0" step="500" value="1000"></label>
+      <label class="field">Animation in
+        <select name="showMethod"><option>fadeIn<option>slideDown<option>show</select>
+      </label>
+      <label class="field">Animation out
+        <select name="hideMethod"><option>fadeOut<option>slideUp<option>hide</select>
+      </label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Options</legend>
+    <div class="grid">
+      <label class="check"><input type="checkbox" name="closeButton"> Close button</label>
+      <label class="check"><input type="checkbox" name="progressBar"> Progress bar</label>
+      <label class="check"><input type="checkbox" name="preventDuplicates"> Prevent duplicates</label>
+      <label class="check"><input type="checkbox" name="newestOnTop" checked> Newest on top</label>
+      <label class="check"><input type="checkbox" name="rtl"> Right to left</label>
+    </div>
+  </fieldset>
+  <div class="buttons">
+    <button>Show toast</button>
+    <button type="button" id="clear">Clear all</button>
+  </div>
+</form>
+
+<h2>Code</h2>
+<pre><code id="code"></code></pre>
+
+<script src="../toastr.js"></script>
+<script>
+  const form = document.getElementById('form');
+  const defaults = read();
+
+  function read() {
+    const { title, message, type, ...options } = Object.fromEntries(
+      [...form.elements].filter(field => field.name).map(field => [field.name,
+        field.type === 'checkbox' ? field.checked : field.type === 'number' ? Number(field.value) : field.value]));
+    return { title, message, type, options };
+  }
+
+  // Only the options that differ from the defaults.
+  function changed({ options }) {
+    return Object.fromEntries(Object.entries(options).filter(([name, value]) => value !== defaults.options[name]));
+  }
+
+  function showCode() {
+    const now = read();
+    const lines = Object.entries(changed(now)).map(([name, value]) => `toastr.options.${name} = ${JSON.stringify(value)};`);
+    const args = [now.message, now.title].map(text => JSON.stringify(text));
+    document.getElementById('code').textContent = [...lines, `toastr.${now.type}(${args.join(', ')});`].join('\n');
+  }
+
+  form.addEventListener('input', showCode);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const now = read();
+    // Toasts share one container, so start again when the position changes.
+    if (now.options.positionClass !== toastr.options.positionClass) toastr.remove();
+    toastr.options = now.options;
+    toastr[now.type](now.message, now.title);
+  });
+  document.getElementById('clear').addEventListener('click', () => toastr.clear());
+  showCode();
+</script>
+</body>
+</html>

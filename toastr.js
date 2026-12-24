@@ -1,0 +1,364 @@
+/*!
+ * toastr-vanilla: toastr without jQuery
+ * Based on toastr (https://github.com/CodeSeven/toastr) by John Papa, Hans Fjällemark and Tim Ferrell.
+ * MIT License, see LICENSE.
+ */
+(function (root, factory) {
+    if (typeof define === 'function' && define.amd) {
+        define([], factory);
+    } else if (typeof module === 'object' && module.exports) {
+        module.exports = factory();
+    } else {
+        root.toastr = factory();
+    }
+}(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    const VERTICAL = ['height', 'paddingTop', 'paddingBottom', 'marginTop', 'marginBottom'];
+    // CSS properties each jQuery show/hide method animates to or from zero.
+    const ANIMATED = {
+        fadeIn: ['opacity'],
+        fadeOut: ['opacity'],
+        slideDown: VERTICAL,
+        slideUp: VERTICAL,
+        show: VERTICAL.concat('width', 'opacity'),
+        hide: VERTICAL.concat('width', 'opacity')
+    };
+
+    const hiders = new WeakMap(); // toast element -> function that hides it for clear()
+    let container = null;
+    let listener;
+    let toastId = 0;
+    let previousToast;
+
+    const toastr = {
+        clear,
+        remove,
+        getContainer,
+        subscribe,
+        error: (message, title, options) => notify('error', message, title, options),
+        info: (message, title, options) => notify('info', message, title, options),
+        success: (message, title, options) => notify('success', message, title, options),
+        warning: (message, title, options) => notify('warning', message, title, options),
+        options: {},
+        version: '0.1.0'
+    };
+
+    return toastr;
+
+    function subscribe(callback) {
+        listener = callback;
+    }
+
+    function getContainer(options, create) {
+        options = options || getOptions();
+        container = document.getElementById(options.containerId);
+        if (!container && create) {
+            container = document.createElement('div');
+            container.id = options.containerId;
+            addClasses(container, options.positionClass);
+            const target = unwrap(options.target);
+            const parent = typeof target === 'string' ? document.querySelector(target) : target;
+            if (parent) { parent.append(container); } // like toastr, show nothing if the target is missing
+        }
+        return container;
+    }
+
+    function clear(toast, clearOptions) {
+        toast = unwrap(toast);
+        const force = Boolean(clearOptions && clearOptions.force);
+        const toasts = toast ? [toast] : Array.from((container || getContainer() || {}).children || []).reverse();
+        toasts.forEach(function (element) {
+            if (hiders.has(element) && (force || !hasFocus(element))) {
+                hiders.get(element)(getOptions());
+            }
+        });
+    }
+
+    function remove(toast) {
+        toast = unwrap(toast);
+        const toasts = toast ? [toast] : Array.from((container || getContainer() || {}).children || []);
+        toasts.forEach(removeToast);
+    }
+
+    function notify(type, message, title, override) {
+        const options = extend(getOptions(), override);
+        const map = {
+            type: type,
+            iconClass: getOptions().iconClasses[type],
+            message: message,
+            optionsOverride: override,
+            title: title
+        };
+
+        if (options.preventDuplicates) {
+            if (message === previousToast) { return; }
+            previousToast = message;
+        }
+
+        getContainer(options, true);
+
+        const toast = document.createElement('div');
+        const response = {
+            toastId: ++toastId,
+            state: 'visible',
+            startTime: new Date(),
+            options: options,
+            map: map
+        };
+        let hideTimer;
+        let hiding = null;
+        let timedOut = false; // hidden by the timer, so hovering may still rescue it
+        let progress = null;
+
+        toast.style.display = 'block'; // Bootstrap 5 hides .toast elements by default
+        addClasses(toast, options.toastClass);
+        addClasses(toast, (override && override.iconClass) || map.iconClass || options.iconClass);
+        if (options.rtl) { toast.classList.add('rtl'); }
+        const urgent = type === 'error' || type === 'warning';
+        toast.setAttribute('role', urgent ? 'alert' : 'status');
+        toast.setAttribute('aria-live', urgent ? 'assertive' : 'polite');
+
+        const progressElement = options.progressBar && addPart(options.progressClass);
+        if (options.closeButton) { addCloseButton(); }
+        if (title) { fill(addPart(options.titleClass), title, options.escapeHtml); }
+        if (message) { fill(addPart(options.messageClass), message, options.escapeHtml); }
+
+        if (options.newestOnTop) {
+            container.prepend(toast);
+        } else {
+            container.append(toast);
+        }
+
+        hiders.set(toast, function (clearOptions) {
+            stopTimers();
+            if (hiding) { hiding.cancel(); }
+            timedOut = false;
+            hiding = animate(toast, 'hide', clearOptions, function () { removeToast(toast); });
+        });
+
+        animate(toast, 'show', options, options.onShown);
+        startTimer(options.timeOut);
+
+        if (options.closeOnHover) {
+            toast.addEventListener('mouseenter', function () {
+                stopTimers();
+                if (hiding && timedOut) {
+                    hiding.cancel();
+                    hiding = null;
+                }
+            });
+            toast.addEventListener('mouseleave', function () {
+                if (options.timeOut > 0 || options.extendedTimeOut > 0) {
+                    startTimer(options.extendedTimeOut, true);
+                }
+            });
+        }
+
+        // Focus inside keeps a toast open, so start its timer again when focus leaves.
+        toast.addEventListener('focusout', function (event) {
+            const canTimeOut = options.timeOut > 0 || options.extendedTimeOut > 0;
+            if (canTimeOut && !hiding && !toast.contains(event.relatedTarget) && !toast.matches(':hover')) {
+                startTimer(options.extendedTimeOut, true);
+            }
+        });
+
+        if (options.onclick) {
+            toast.addEventListener('click', function (event) {
+                options.onclick(event);
+                hide(false);
+            });
+        } else if (options.tapToDismiss) {
+            toast.addEventListener('click', function () { hide(true); });
+        }
+
+        publish(response);
+        if (options.debug) { console.log(response); }
+
+        return toast;
+
+        function addPart(className) {
+            const part = document.createElement('div');
+            addClasses(part, className);
+            toast.append(part);
+            return part;
+        }
+
+        function addCloseButton() {
+            let button = unwrap(options.closeHtml);
+            if (typeof button === 'string') {
+                const template = document.createElement('template');
+                template.innerHTML = button.trim();
+                button = template.content.firstElementChild;
+            }
+            if (!button) { return; }
+            addClasses(button, options.closeClass);
+            button.setAttribute('role', 'button');
+            button.addEventListener('click', function (event) {
+                event.stopPropagation();
+                if (options.onCloseClick) { options.onCloseClick(event); }
+                hide(true);
+            });
+            toast.append(button);
+        }
+
+        function startTimer(delay, allowZero) {
+            clearTimeout(hideTimer);
+            if (!(delay > 0) && !allowZero) { return; }
+            hideTimer = setTimeout(function () { hide(false, true); }, delay);
+            if (progressElement && delay > 0) {
+                progress = progressElement.animate({ width: ['100%', '0%'] }, { duration: Number(delay), fill: 'forwards' });
+            }
+        }
+
+        function stopTimers() {
+            clearTimeout(hideTimer);
+            if (progress) { progress.pause(); }
+        }
+
+        // byUser: closed by a click, so use the close* animation and ignore focus.
+        function hide(byUser, byTimer) {
+            if (hiding || !toast.isConnected || (hasFocus(toast) && !byUser)) { return; }
+            stopTimers();
+            timedOut = Boolean(byTimer);
+            const animation = byUser ? {
+                hideMethod: options.closeMethod === false ? options.hideMethod : options.closeMethod,
+                hideDuration: options.closeDuration === false ? options.hideDuration : options.closeDuration,
+                hideEasing: options.closeEasing === false ? options.hideEasing : options.closeEasing
+            } : options;
+            hiding = animate(toast, 'hide', animation, function () {
+                if (!toast.isConnected) { return; } // remove() was called meanwhile
+                removeToast(toast);
+                if (options.onHidden) { options.onHidden(); }
+                response.state = 'hidden';
+                response.endTime = new Date();
+                publish(response);
+            });
+        }
+    }
+
+    // direction is 'show' or 'hide'. Timers, not animation events, signal the end,
+    // because browsers pause animation events in background tabs.
+    function animate(element, direction, options, onDone) {
+        const showing = direction === 'show';
+        const properties = ANIMATED[options[direction + 'Method']] || ANIMATED.fadeIn;
+        const easing = options[direction + 'Easing'];
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const duration = reduced ? 0 : toMilliseconds(options[direction + 'Duration']);
+        const style = getComputedStyle(element);
+        const natural = {};
+        const zero = {};
+        properties.forEach(function (property) {
+            natural[property] = style[property];
+            zero[property] = 0;
+        });
+
+        const animation = element.animate(showing ? [zero, natural] : [natural, zero], {
+            duration: duration,
+            easing: CSS.supports('transition-timing-function', easing) ? easing : 'cubic-bezier(0.37, 0, 0.63, 1)',
+            fill: showing ? 'none' : 'forwards'
+        });
+        const timer = setTimeout(function () { if (onDone) { onDone(); } }, duration);
+        return {
+            cancel: function () {
+                clearTimeout(timer);
+                animation.cancel();
+            }
+        };
+    }
+
+    function removeToast(toast) {
+        const parent = toast.parentNode;
+        if (!parent) { return; }
+        toast.remove();
+        if (!parent.children.length) {
+            parent.remove();
+            previousToast = undefined;
+        }
+    }
+
+    function publish(response) {
+        if (listener) { listener(response); }
+    }
+
+    function fill(element, content, escape) {
+        content = unwrap(content);
+        if (content instanceof Node) {
+            element.append(content);
+        } else if (escape) {
+            element.textContent = content;
+        } else {
+            element.innerHTML = content;
+        }
+    }
+
+    function hasFocus(element) {
+        return element.contains(document.activeElement);
+    }
+
+    function addClasses(element, names) {
+        element.classList.add(...String(names || '').split(/\s+/).filter(Boolean));
+    }
+
+    // Accept jQuery objects from existing code.
+    function unwrap(value) {
+        return value && value.jquery ? value[0] : value;
+    }
+
+    function toMilliseconds(duration) {
+        const named = { slow: 600, fast: 200 };
+        return named[duration] || Math.max(0, Number(duration)) || 0;
+    }
+
+    // Like jQuery.extend: undefined values do not override.
+    function extend(target, source) {
+        Object.keys(source || {}).forEach(function (key) {
+            if (source[key] !== undefined) { target[key] = source[key]; }
+        });
+        return target;
+    }
+
+    function getOptions() {
+        return extend({
+            tapToDismiss: true,
+            toastClass: 'toast',
+            containerId: 'toast-container',
+            debug: false,
+
+            showMethod: 'fadeIn',
+            showDuration: 300,
+            showEasing: 'swing',
+            onShown: undefined,
+            hideMethod: 'fadeOut',
+            hideDuration: 1000,
+            hideEasing: 'swing',
+            onHidden: undefined,
+            closeMethod: false,
+            closeDuration: false,
+            closeEasing: false,
+            closeOnHover: true,
+
+            timeOut: 5000, // Set timeOut and extendedTimeOut to 0 to make it sticky
+            extendedTimeOut: 1000,
+            iconClasses: {
+                error: 'toast-error',
+                info: 'toast-info',
+                success: 'toast-success',
+                warning: 'toast-warning'
+            },
+            iconClass: 'toast-info',
+            positionClass: 'toast-top-right',
+            titleClass: 'toast-title',
+            messageClass: 'toast-message',
+            escapeHtml: true, // Set to false only for HTML you wrote yourself
+            target: 'body',
+            closeHtml: '<button type="button" aria-label="Close">&times;</button>',
+            closeClass: 'toast-close-button',
+            newestOnTop: true,
+            preventDuplicates: false,
+            progressBar: false,
+            progressClass: 'toast-progress',
+            rtl: false
+        }, toastr.options);
+    }
+}));
